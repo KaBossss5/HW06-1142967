@@ -373,6 +373,7 @@ let board = ["", "", "", "", "", "", "", "", ""];
 
 let gameOver = false;
 let playerTurn = true;
+let isAnimating = false;
 
 let playerScore = 0;
 let computerScore = 0;
@@ -821,6 +822,7 @@ function finishGame() {
     }
 
     gameOver = true;
+    isAnimating = false;
 
     if (result.winner === HUMAN) {
         statusText.textContent = "玩家獲勝！";
@@ -861,6 +863,7 @@ function updateScore() {
 function playerMove(index) {
     if (
         gameOver ||
+        isAnimating ||
         !playerTurn ||
         board[index] !== ""
     ) {
@@ -903,6 +906,7 @@ function computerMove() {
     if (result && result.winner === AI) {
 
         // Dramatic final move
+        isAnimating = true;
         playerTurn = false;
         renderBoard();
 
@@ -953,6 +957,7 @@ function restartGame() {
     board = ["", "", "", "", "", "", "", "", ""];
 
     gameOver = false;
+    isAnimating = false;
     playerTurn = true;
 
     statusText.textContent = "請玩家先開始！";
