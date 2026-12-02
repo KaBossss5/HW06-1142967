@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="zh-TW">
 <head>
@@ -20,9 +19,12 @@ body {
     justify-content: center;
     align-items: center;
     color: #333;
+    overflow-x: hidden;
 }
 
 .container {
+    position: relative;
+    z-index: 1;
     width: 90%;
     max-width: 480px;
     background: white;
@@ -77,11 +79,13 @@ h1 {
     grid-template-columns: repeat(3, 1fr);
     grid-template-rows: repeat(3, 1fr);
     gap: 10px;
-
     width: 100%;
     aspect-ratio: 1 / 1;
-
     margin: 0 auto 20px;
+}
+
+.board.shake {
+    animation: boardShake 0.45s ease;
 }
 
 .cell {
@@ -91,9 +95,13 @@ h1 {
     min-height: 0;
     aspect-ratio: 1 / 1;
     box-sizing: border-box;
-
     font-size: 70px;
     font-weight: bold;
+    border: none;
+    border-radius: 12px;
+    background: #f0efff;
+    cursor: pointer;
+    transition: background 0.2s, transform 0.2s;
 }
 
 .cell:hover:enabled {
@@ -118,6 +126,38 @@ h1 {
 .cell.winner {
     background: #c9f7dc;
     animation: pulse 0.7s infinite alternate;
+    position: relative;
+    z-index: 2;
+}
+
+/* Flying pieces */
+.cell.fly-away {
+    animation: flyAway 0.9s cubic-bezier(.15,.75,.35,1) forwards;
+    pointer-events: none;
+    z-index: 4;
+}
+
+@keyframes flyAway {
+    0% {
+        transform: translate(0, 0) rotate(0deg) scale(1);
+        opacity: 1;
+    }
+
+    20% {
+        transform: translate(
+            calc(var(--fly-x) * 0.15),
+            calc(var(--fly-y) * 0.15)
+        ) rotate(calc(var(--fly-rotate) * 0.2)) scale(1.3);
+        opacity: 1;
+    }
+
+    100% {
+        transform: translate(
+            var(--fly-x),
+            var(--fly-y)
+        ) rotate(var(--fly-rotate)) scale(0.2);
+        opacity: 0;
+    }
 }
 
 @keyframes appear {
@@ -131,9 +171,62 @@ h1 {
     }
 }
 
+/* Dramatic final O placement */
+.cell.final-move {
+    animation: finalO 2.5s cubic-bezier(0.2, 0.8, 0.3, 1) forwards;
+    background: #e5dcff;
+    box-shadow: 0 0 25px #8b5cf6;
+    z-index: 3;
+}
+
+@keyframes finalO {
+    0% {
+        transform: scale(0.05) rotate(-180deg);
+        opacity: 0;
+        box-shadow: 0 0 0px #8b5cf6;
+    }
+
+    45% {
+        transform: scale(0.65) rotate(20deg);
+        opacity: 0.8;
+        box-shadow: 0 0 35px #8b5cf6;
+    }
+
+    75% {
+        transform: scale(1.3) rotate(-8deg);
+        opacity: 1;
+        box-shadow: 0 0 50px #a78bfa;
+    }
+    85% {
+        transform: scale(1) rotate(0deg);
+        opacity: 1;
+        box-shadow: 0 0 25px #8b5cf6;
+    }
+    100% {
+        transform: scale(1) rotate(0deg);
+        opacity: 1;
+        box-shadow: 0 0 25px #8b5cf6;
+    }
+}
+
 @keyframes pulse {
-    from { transform: scale(1); }
-    to { transform: scale(1.07); }
+    from {
+        transform: scale(1);
+        box-shadow: 0 0 5px #5ce69b;
+    }
+    to {
+        transform: scale(1.07);
+        box-shadow: 0 0 25px #37d987;
+    }
+}
+
+@keyframes boardShake {
+    0%, 100% { transform: translate(0, 0); }
+    15% { transform: translate(-8px, 3px); }
+    30% { transform: translate(8px, -3px); }
+    45% { transform: translate(-6px, -2px); }
+    60% { transform: translate(6px, 2px); }
+    75% { transform: translate(-3px, 1px); }
 }
 
 button.restart {
@@ -158,10 +251,70 @@ button.restart:hover {
     color: #aaa;
 }
 
+/* Fireworks */
+#effectCanvas {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    z-index: 5;
+    pointer-events: none;
+}
+
+/* Result message */
+#resultBanner {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%) scale(0.5);
+    z-index: 6;
+    padding: 22px 35px;
+    border-radius: 20px;
+    background: rgba(255,255,255,0.95);
+    box-shadow: 0 10px 40px rgba(0,0,0,0.3);
+    font-size: clamp(25px, 7vw, 42px);
+    font-weight: bold;
+    text-align: center;
+    opacity: 0;
+    pointer-events: none;
+    white-space: nowrap;
+}
+
+#resultBanner.show {
+    animation: bannerPop 0.5s ease forwards;
+}
+
+@keyframes bannerPop {
+    0% {
+        opacity: 0;
+        transform: translate(-50%, -50%) scale(0.3);
+    }
+    70% {
+        opacity: 1;
+        transform: translate(-50%, -50%) scale(1.15);
+    }
+    100% {
+        opacity: 1;
+        transform: translate(-50%, -50%) scale(1);
+    }
+}
+
+@media (max-width: 400px) {
+    .container {
+        padding: 22px 15px;
+    }
+
+    .cell {
+        font-size: 55px;
+    }
+}
 </style>
 </head>
 
 <body>
+
+<canvas id="effectCanvas"></canvas>
+<div id="resultBanner"></div>
 
 <div class="container">
 
@@ -232,6 +385,34 @@ const playerScoreText = document.getElementById("playerScore");
 const computerScoreText = document.getElementById("computerScore");
 const drawScoreText = document.getElementById("drawScore");
 
+const boardElement = document.getElementById("board");
+const canvas = document.getElementById("effectCanvas");
+const ctx = canvas.getContext("2d");
+const resultBanner = document.getElementById("resultBanner");
+
+let particles = [];
+let animationId = null;
+let fireworkInterval = null;
+let effectTimeout = null;
+
+let canvasWidth = window.innerWidth;
+let canvasHeight = window.innerHeight;
+
+function resizeCanvas() {
+    const dpr = window.devicePixelRatio || 1;
+
+    canvasWidth = window.innerWidth;
+    canvasHeight = window.innerHeight;
+
+    canvas.width = canvasWidth * dpr;
+    canvas.height = canvasHeight * dpr;
+
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+}
+
+window.addEventListener("resize", resizeCanvas);
+resizeCanvas();
+
 // Winning combinations
 const winPatterns = [
     [0, 1, 2],
@@ -246,9 +427,7 @@ const winPatterns = [
 
 // Check winner
 function checkWinner(b) {
-
     for (let pattern of winPatterns) {
-
         const [a, c, d] = pattern;
 
         if (
@@ -275,36 +454,22 @@ function checkWinner(b) {
 
 // Minimax AI algorithm
 function minimax(b, depth, isMaximizing) {
-
     const result = checkWinner(b);
 
     if (result !== null) {
-
-        if (result.winner === AI) {
-            return 10 - depth;
-        }
-
-        if (result.winner === HUMAN) {
-            return depth - 10;
-        }
-
+        if (result.winner === AI) return 10 - depth;
+        if (result.winner === HUMAN) return depth - 10;
         return 0;
     }
 
     if (isMaximizing) {
-
         let bestScore = -Infinity;
 
         for (let i = 0; i < 9; i++) {
-
             if (b[i] === "") {
-
                 b[i] = AI;
-
                 let score = minimax(b, depth + 1, false);
-
                 b[i] = "";
-
                 bestScore = Math.max(bestScore, score);
             }
         }
@@ -312,19 +477,13 @@ function minimax(b, depth, isMaximizing) {
         return bestScore;
 
     } else {
-
         let bestScore = Infinity;
 
         for (let i = 0; i < 9; i++) {
-
             if (b[i] === "") {
-
                 b[i] = HUMAN;
-
                 let score = minimax(b, depth + 1, true);
-
                 b[i] = "";
-
                 bestScore = Math.min(bestScore, score);
             }
         }
@@ -335,14 +494,11 @@ function minimax(b, depth, isMaximizing) {
 
 // Find the best move for AI
 function getBestMove() {
-
     let bestScore = -Infinity;
     let bestMoves = [];
 
     for (let i = 0; i < 9; i++) {
-
         if (board[i] === "") {
-
             board[i] = AI;
 
             let score = minimax(board, 0, false);
@@ -358,7 +514,6 @@ function getBestMove() {
         }
     }
 
-    // Randomize equally good moves
     return bestMoves[
         Math.floor(Math.random() * bestMoves.length)
     ];
@@ -366,9 +521,7 @@ function getBestMove() {
 
 // Update board display
 function renderBoard() {
-
     cells.forEach((cell, i) => {
-
         cell.textContent = board[i];
 
         cell.classList.remove("x", "o");
@@ -390,15 +543,277 @@ function renderBoard() {
 
 // Highlight winning cells
 function highlightWinner(pattern) {
-
     pattern.forEach(index => {
         cells[index].classList.add("winner");
     });
 }
 
+// Blow away all pieces except the winning line
+function blowAwayPieces(pattern) {
+
+    const winningSet = new Set(pattern);
+
+    // Find the center of the winning line
+    let centerX = 0;
+    let centerY = 0;
+
+    pattern.forEach(index => {
+        const rect = cells[index].getBoundingClientRect();
+
+        centerX += rect.left + rect.width / 2;
+        centerY += rect.top + rect.height / 2;
+    });
+
+    centerX /= pattern.length;
+    centerY /= pattern.length;
+
+    // Shake the board
+    boardElement.classList.remove("shake");
+    void boardElement.offsetWidth;
+    boardElement.classList.add("shake");
+
+    // Fly away every occupied cell except the winning O's
+    cells.forEach((cell, index) => {
+
+        if (winningSet.has(index)) {
+            return;
+    }
+
+        const rect = cell.getBoundingClientRect();
+
+        const x = rect.left + rect.width / 2;
+        const y = rect.top + rect.height / 2;
+
+        let dx = x - centerX;
+        let dy = y - centerY;
+
+        // Prevent a zero-length direction
+        if (Math.abs(dx) < 5 && Math.abs(dy) < 5) {
+            dx = Math.random() - 0.5;
+            dy = Math.random() - 0.5;
+        }
+
+        const length = Math.sqrt(dx * dx + dy * dy);
+
+        dx /= length;
+        dy /= length;
+
+        // Fly outside the screen
+        const distance = Math.max(canvasWidth, canvasHeight) * 1.1;
+
+        const rotate = (Math.random() * 1000) - 500;
+
+        cell.style.setProperty("--fly-x", `${dx * distance}px`);
+        cell.style.setProperty("--fly-y", `${dy * distance}px`);
+        cell.style.setProperty("--fly-rotate", `${rotate}deg`);
+
+        cell.classList.add("fly-away");
+    });
+
+    // Make the winning O's glow
+    pattern.forEach(index => {
+        cells[index].classList.add("winner");
+    });
+}
+
+// Create a firework burst
+function createFirework(x, y, colors) {
+    const count = 65;
+
+    for (let i = 0; i < count; i++) {
+        const angle = Math.random() * Math.PI * 2;
+        const speed = Math.random() * 5 + 2;
+
+        particles.push({
+            x: x,
+            y: y,
+            vx: Math.cos(angle) * speed,
+            vy: Math.sin(angle) * speed,
+            life: 1,
+            decay: Math.random() * 0.012 + 0.008,
+            size: Math.random() * 3 + 2,
+            color: colors[
+                Math.floor(Math.random() * colors.length)
+            ],
+            gravity: 0.045,
+            type: "firework"
+        });
+    }
+}
+
+// Create confetti
+function createConfetti() {
+    const colors = [
+        "#ff4757",
+        "#ffa502",
+        "#2ed573",
+        "#1e90ff",
+        "#e056fd",
+        "#f9ca24"
+    ];
+
+    for (let i = 0; i < 150; i++) {
+        particles.push({
+            x: Math.random() * canvasWidth,
+            y: -20 - Math.random() * canvasHeight * 0.5,
+            vx: Math.random() * 4 - 2,
+            vy: Math.random() * 3 + 2,
+            life: 1,
+            decay: 0.002,
+            size: Math.random() * 7 + 4,
+            color: colors[
+                Math.floor(Math.random() * colors.length)
+            ],
+            gravity: 0.035,
+            rotation: Math.random() * Math.PI,
+            rotationSpeed: Math.random() * 0.15 - 0.075,
+            type: "confetti"
+        });
+    }
+}
+
+// Draw and animate particles
+function animateEffects() {
+    ctx.clearRect(0, 0, canvasWidth, canvasHeight);
+
+    particles.forEach((p, index) => {
+        p.x += p.vx;
+        p.y += p.vy;
+
+        p.vy += p.gravity;
+        p.vx *= 0.99;
+        p.life -= p.decay;
+
+        ctx.globalAlpha = Math.max(0, p.life);
+        ctx.fillStyle = p.color;
+
+        if (p.type === "confetti") {
+            p.rotation += p.rotationSpeed;
+
+            ctx.save();
+            ctx.translate(p.x, p.y);
+            ctx.rotate(p.rotation);
+            ctx.fillRect(
+                -p.size / 2,
+                -p.size / 2,
+                p.size,
+                p.size * 0.6
+            );
+            ctx.restore();
+        } else {
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+            ctx.fill();
+        }
+
+        if (p.life <= 0) {
+            particles.splice(index, 1);
+        }
+    });
+
+    ctx.globalAlpha = 1;
+
+    if (particles.length > 0) {
+        animationId = requestAnimationFrame(animateEffects);
+    } else {
+        animationId = null;
+        ctx.clearRect(0, 0, canvasWidth, canvasHeight);
+    }
+}
+
+// Start fireworks
+function startFireworks(colors) {
+    stopEffects();
+
+    const launchFirework = () => {
+        const x = canvasWidth * (0.15 + Math.random() * 0.7);
+        const y = canvasHeight * (0.15 + Math.random() * 0.45);
+
+        createFirework(x, y, colors);
+
+        if (!animationId) {
+            animateEffects();
+        }
+    };
+
+    launchFirework();
+
+    fireworkInterval = setInterval(launchFirework, 450);
+
+    effectTimeout = setTimeout(() => {
+        clearInterval(fireworkInterval);
+        fireworkInterval = null;
+    }, 4000);
+}
+
+// Start draw celebration
+function startDrawEffect() {
+    stopEffects();
+
+    createConfetti();
+    animateEffects();
+}
+
+// Stop effects
+function stopEffects() {
+    if (fireworkInterval) {
+        clearInterval(fireworkInterval);
+        fireworkInterval = null;
+    }
+
+    if (effectTimeout) {
+        clearTimeout(effectTimeout);
+        effectTimeout = null;
+    }
+
+    if (animationId) {
+        cancelAnimationFrame(animationId);
+        animationId = null;
+    }
+
+    particles = [];
+    ctx.clearRect(0, 0, canvasWidth, canvasHeight);
+}
+
+// Show result banner and effects
+function showResult(winner) {
+    resultBanner.classList.remove("show");
+
+    if (winner === HUMAN) {
+        resultBanner.textContent = "🏆 YOU WIN! 🏆";
+        resultBanner.style.color = "#ed6b3f";
+
+        startFireworks([
+            "#ff4757",
+            "#ffa502",
+            "#ffd700",
+            "#ffffff"
+        ]);
+
+    } else if (winner === AI) {
+        resultBanner.textContent = "💻 CPU WINS! 💻";
+        resultBanner.style.color = "#625bd5";
+
+        startFireworks([
+            "#5352ed",
+            "#70a1ff",
+            "#e056fd",
+            "#ffffff"
+        ]);
+
+    } else {
+        resultBanner.textContent = "🎉 DRAW! 🎉";
+        resultBanner.style.color = "#2ed573";
+
+        startDrawEffect();
+    }
+
+    void resultBanner.offsetWidth;
+    resultBanner.classList.add("show");
+}
+
 // Check game status
 function finishGame() {
-
     const result = checkWinner(board);
 
     if (result === null) {
@@ -408,48 +823,42 @@ function finishGame() {
     gameOver = true;
 
     if (result.winner === HUMAN) {
-
         statusText.textContent = "玩家獲勝！";
-
         playerScore++;
-
         highlightWinner(result.pattern);
 
     } else if (result.winner === AI) {
-
         statusText.textContent = "電腦獲勝！";
-
         computerScore++;
-
         highlightWinner(result.pattern);
 
     } else {
-
         statusText.textContent = "平手！";
-
         drawScore++;
     }
 
     updateScore();
-
     renderBoard();
+
+    // Special effect only when the computer wins
+    if (result.winner === AI) {
+        blowAwayPieces(result.pattern);
+    }
+
+    showResult(result.winner);
 
     return true;
 }
 
 // Update scoreboard
 function updateScore() {
-
     playerScoreText.textContent = playerScore;
-
     computerScoreText.textContent = computerScore;
-
     drawScoreText.textContent = drawScore;
 }
 
 // Player move
 function playerMove(index) {
-
     if (
         gameOver ||
         !playerTurn ||
@@ -459,7 +868,6 @@ function playerMove(index) {
     }
 
     board[index] = HUMAN;
-
     playerTurn = false;
 
     renderBoard();
@@ -470,13 +878,12 @@ function playerMove(index) {
 
     statusText.textContent = "電腦思考中...";
 
-    // Give a short delay for animation
     setTimeout(computerMove, 400);
 }
 
 // Computer move
-function computerMove() {
 
+function computerMove() {
     if (gameOver) {
         return;
     }
@@ -488,8 +895,42 @@ function computerMove() {
         return;
     }
 
+    // Check whether this move will make AI win
     board[bestMove] = AI;
+    const result = checkWinner(board);
+    board[bestMove] = "";
 
+    if (result && result.winner === AI) {
+
+        // Dramatic final move
+        playerTurn = false;
+        renderBoard();
+
+        statusText.textContent = "電腦正在準備最後一擊...";
+
+        setTimeout(() => {
+
+            if (gameOver) return;
+
+            board[bestMove] = AI;
+            playerTurn = true;
+
+            renderBoard();
+
+            // Special animation for the final O
+            cells[bestMove].classList.add("final-move");
+
+            setTimeout(() => {
+                finishGame();
+            }, 2100);
+
+        }, 1200);
+
+        return;
+    }
+
+    // Normal move
+    board[bestMove] = AI;
     playerTurn = true;
 
     renderBoard();
@@ -501,19 +942,33 @@ function computerMove() {
     statusText.textContent = "輪到你了！請選擇位置。";
 }
 
+
 // Restart game
 function restartGame() {
+    stopEffects();
+
+    resultBanner.classList.remove("show");
+    boardElement.classList.remove("shake");
 
     board = ["", "", "", "", "", "", "", "", ""];
 
     gameOver = false;
-
     playerTurn = true;
 
     statusText.textContent = "請玩家先開始！";
 
     cells.forEach(cell => {
-        cell.classList.remove("winner", "x", "o");
+        cell.classList.remove(
+            "x",
+            "o",
+            "winner",
+            "fly-away",
+            "final-move"
+        );
+
+        cell.style.removeProperty("--fly-x");
+        cell.style.removeProperty("--fly-y");
+        cell.style.removeProperty("--fly-rotate");
     });
 
     renderBoard();
@@ -521,11 +976,9 @@ function restartGame() {
 
 // Add click events
 cells.forEach((cell, index) => {
-
     cell.addEventListener("click", () => {
         playerMove(index);
     });
-
 });
 
 // Initial display
